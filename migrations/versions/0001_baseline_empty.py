@@ -1,0 +1,22 @@
+"""Empty baseline migration (zero domain tables).
+
+Revision ID: 0001_baseline
+Revises:
+Create Date: 2027-01-01 00:00:00.000000
+"""
+
+from collections.abc import Sequence
+
+# revision identifiers, used by Alembic.
+revision: str = "0001_baseline"
+down_revision: str | Sequence[str] | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    """No-op baseline revision establishing migration history without domain tables."""
+
+
+def downgrade() -> None:
+    """Reverse the empty baseline revision."""

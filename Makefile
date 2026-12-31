@@ -3,8 +3,11 @@
 UV := uv
 RUN := $(UV) run --no-sync
 PYTHON_VERSION := 3.12
+DOCKER := $(shell command -v docker 2>/dev/null || echo /Applications/Docker.app/Contents/Resources/bin/docker)
+LOCAL_APP_DB_URL := postgresql+psycopg://qc_app:local-dev-placeholder-change-me@127.0.0.1:5432/qc_platform
+LOCAL_MIGRATION_DB_URL := postgresql+psycopg://qc_migrator:local-dev-migrator-change-me@127.0.0.1:5432/qc_platform
 
-.PHONY: help setup format format-check lint typecheck test test-cov test-security security check
+.PHONY: help setup db-up db-down db-logs migrate format format-check lint typecheck test test-cov test-int test-security security check
 
 help: ## Show available development targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -19,6 +22,19 @@ setup: ## Sync locked Python 3.12 environment and install pre-commit hooks if av
 	else \
 		echo "NOTE: pre-commit is not installed yet; skipping hook installation."; \
 	fi
+
+db-up: ## Start local PostgreSQL via Docker Compose and wait until healthy
+	$(DOCKER) compose up -d --wait postgres
+
+db-down: ## Stop local PostgreSQL container (preserves data volume)
+	$(DOCKER) compose down
+
+db-logs: ## Show recent PostgreSQL container logs
+	$(DOCKER) compose logs --tail=50 postgres
+
+migrate: ## Run Alembic migrations to head using MIGRATION_DATABASE_URL
+	MIGRATION_DATABASE_URL="$${MIGRATION_DATABASE_URL:-$(LOCAL_MIGRATION_DB_URL)}" \
+		$(RUN) alembic upgrade head
 
 format: ## Format Python code with Ruff
 	$(RUN) ruff format .
@@ -37,6 +53,11 @@ test: ## Run fast non-integration tests
 
 test-cov: ## Run non-integration tests with branch coverage enforcement
 	$(RUN) pytest -m "not integration" --cov=qc_platform --cov-report=term-missing
+
+test-int: ## Run real PostgreSQL integration tests (requires running DB)
+	DATABASE_URL="$${DATABASE_URL:-$(LOCAL_APP_DB_URL)}" \
+	MIGRATION_DATABASE_URL="$${MIGRATION_DATABASE_URL:-$(LOCAL_MIGRATION_DB_URL)}" \
+		$(RUN) pytest -m integration
 
 test-security: ## Run security hygiene pytest suite
 	$(RUN) pytest -m security

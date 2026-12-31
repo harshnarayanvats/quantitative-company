@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+
+: "${POSTGRES_DB:?POSTGRES_DB is required}"
+: "${POSTGRES_USER:?POSTGRES_USER is required}"
+: "${QC_APP_DB_USER:?QC_APP_DB_USER is required}"
+: "${QC_APP_DB_PASSWORD:?QC_APP_DB_PASSWORD is required}"
+: "${QC_MIGRATE_DB_USER:?QC_MIGRATE_DB_USER is required}"
+: "${QC_MIGRATE_DB_PASSWORD:?QC_MIGRATE_DB_PASSWORD is required}"
+
+psql -v ON_ERROR_STOP=1 \
+  --username "$POSTGRES_USER" \
+  --dbname "$POSTGRES_DB" \
+  --set=db_name="$POSTGRES_DB" \
+  --set=app_user="$QC_APP_DB_USER" \
+  --set=app_pass="$QC_APP_DB_PASSWORD" \
+  --set=mig_user="$QC_MIGRATE_DB_USER" \
+  --set=mig_pass="$QC_MIGRATE_DB_PASSWORD" <<'EOSQL'
+CREATE ROLE :"mig_user" WITH
+    LOGIN
+    NOSUPERUSER
+    NOCREATEDB
+    NOCREATEROLE
+    NOINHERIT
+    NOREPLICATION
+    NOBYPASSRLS
+    PASSWORD :'mig_pass';
+
+CREATE ROLE :"app_user" WITH
+    LOGIN
+    NOSUPERUSER
+    NOCREATEDB
+    NOCREATEROLE
+    NOINHERIT
+    NOREPLICATION
+    NOBYPASSRLS
+    PASSWORD :'app_pass';
+
+REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+GRANT CONNECT ON DATABASE :"db_name" TO :"mig_user", :"app_user";
+GRANT USAGE, CREATE ON SCHEMA public TO :"mig_user";
+GRANT USAGE ON SCHEMA public TO :"app_user";
+
+ALTER DEFAULT PRIVILEGES FOR ROLE :"mig_user" IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_user";
+
+ALTER DEFAULT PRIVILEGES FOR ROLE :"mig_user" IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO :"app_user";
+EOSQL
