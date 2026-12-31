@@ -7,7 +7,7 @@ DOCKER := $(shell command -v docker 2>/dev/null || echo /Applications/Docker.app
 LOCAL_APP_DB_URL := postgresql+psycopg://qc_app:local-dev-placeholder-change-me@127.0.0.1:5432/qc_platform
 LOCAL_MIGRATION_DB_URL := postgresql+psycopg://qc_migrator:local-dev-migrator-change-me@127.0.0.1:5432/qc_platform
 
-.PHONY: help setup db-up db-down db-logs migrate format format-check lint typecheck test test-cov test-int test-security security check
+.PHONY: help setup db-up db-down db-logs migrate docker-build format format-check lint typecheck test test-cov test-int test-security security check
 
 help: ## Show available development targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -35,6 +35,9 @@ db-logs: ## Show recent PostgreSQL container logs
 migrate: ## Run Alembic migrations to head using MIGRATION_DATABASE_URL
 	MIGRATION_DATABASE_URL="$${MIGRATION_DATABASE_URL:-$(LOCAL_MIGRATION_DB_URL)}" \
 		$(RUN) alembic upgrade head
+
+docker-build: ## Build production-oriented non-root runtime Docker image
+	$(DOCKER) build -t qc_platform:local .
 
 format: ## Format Python code with Ruff
 	$(RUN) ruff format .
