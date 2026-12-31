@@ -73,7 +73,7 @@ security: ## Run Gitleaks secret scan and pip-audit vulnerability scan
 	@gitleaks detect --source . --redact --no-banner --exit-code 1
 	@if $(RUN) python -c "import pip_audit" >/dev/null 2>&1; then \
 		$(UV) export --frozen --no-emit-project --format requirements-txt | \
-			$(RUN) pip-audit --requirement /dev/stdin --strict; \
+			$(RUN) pip-audit --requirement /dev/stdin --strict --disable-pip --require-hashes; \
 	else \
 		echo "ERROR: pip-audit is not installed in the uv environment."; \
 		exit 1; \

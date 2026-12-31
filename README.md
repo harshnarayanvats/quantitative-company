@@ -1,38 +1,67 @@
 # qc_platform — Engineering Foundation
 
-> **Status: Pre-validation engineering foundation (Stage 1 skeleton).**  
-> Customer demand has **not** been validated, no customer interviews have been completed, and no final product direction has been commercially committed. This repository contains **no product-specific features**, **no domain database tables**, and **no live-trading connectivity**.
+> **Status: Pre-validation engineering foundation.** Stages 1–5 are complete. Stage 6 adds CI and operational documentation. Customer demand and product direction remain unvalidated; this repository contains no product-specific features, domain database tables, or live-trading connectivity.
 
 ## Purpose
 
-This repository establishes a reusable, production-oriented, **product-agnostic** foundation capable of supporting either validated product hypothesis documented in `../Documentation/MASTER_DECISION_REGISTER.md`:
+This repository is a reusable, product-agnostic foundation for the product hypotheses recorded in `../Documentation/MASTER_DECISION_REGISTER.md`. Strategic, research, product, architecture, and security documents remain in their parent folders and are not duplicated here.
 
-1. **Trading-System Release Verification Platform** (preferred hypothesis — unvalidated)
-2. **Trading Incident Reconstruction Workbench** (retained alternative hypothesis — unvalidated)
+## Current foundation
 
-Strategic, research, product, architecture, and security documents remain in their parent folders outside `Source Code/` and are not duplicated here.
+- Python 3.12 managed with `uv`, `pyproject.toml`, and the committed `uv.lock`.
+- SQLAlchemy 2, psycopg 3, and Alembic for PostgreSQL access and migrations.
+- A minimal FastAPI app with liveness, readiness, and version endpoints.
+- Ruff, strict mypy, pytest with an 80% branch-coverage floor, Gitleaks, and pip-audit.
+- A PostgreSQL 17 Docker Compose service with separate bootstrap, migration, and application roles.
+- A non-root Docker runtime image.
 
-## Approved Foundation Decisions
+See [the operational runbook](docs/runbooks/operations.md) for local setup, database operations, tests, container checks, and troubleshooting.
 
-Recorded in [docs/adr/0001-engineering-foundation-baseline.md](docs/adr/0001-engineering-foundation-baseline.md):
+## Local setup
 
-- **Git:** Local-only repository in `Source Code/` (`main` branch; no remote connected yet).
-- **Package:** `qc_platform` (`src/` layout).
-- **Runtime:** Python `3.12` managed with `uv`, `pyproject.toml`, and `uv.lock`.
-- **Database layer:** SQLAlchemy `2.0` + `psycopg` v3 (synchronous) + Alembic.
-- **API:** Minimal FastAPI application (health, readiness, and version endpoints only — planned for Stage 5).
-- **Quality & observability:** `mypy`, `ruff`, `pytest`, and `structlog`.
-- **Task runner:** `Makefile` (planned for Stage 2).
-- **Deferred:** React/Next.js frontend, multi-tenancy/tenant abstractions, domain tables, product adapters, AI modules, and external CI publishing.
+Prerequisites: Python 3.12, `uv`, Docker with Compose, GNU Make, and Gitleaks for the full local security gate.
 
-## Boundaries & Security Rules
+```sh
+cp .env.example .env
+make setup
+make db-up
+make migrate
+```
+
+The `.env.example` values are local placeholders. They are not credentials for any shared or production system.
+
+Start the API with `uv run --no-sync python -m qc_platform serve`. In a second terminal, check `http://127.0.0.1:8000/healthz` and `http://127.0.0.1:8000/readyz`.
+
+## Tests and checks
+
+```sh
+make test                 # Non-integration pytest suite
+make test-cov             # Non-integration suite with branch coverage
+make db-up && make migrate && make test-int
+make check                # Formatting, Ruff, strict mypy, coverage, and security scans
+```
+
+`make check` requires Gitleaks on `PATH`. PostgreSQL integration tests require the local database and the two application/migration database URLs; the defaults in the Makefile match `.env.example`.
+
+## GitHub Actions CI
+
+`.github/workflows/ci.yml` runs on pushes to `main` and pull requests targeting `main`. It has three jobs:
+
+1. **Quality and unit tests:** install Python 3.12 and locked dependencies, check Ruff formatting and lint, run strict mypy, and run the non-integration pytest suite with branch coverage enforcement.
+2. **Secret and dependency scans:** scan repository history with Gitleaks and audit the locked dependency export with pip-audit.
+3. **PostgreSQL integration tests:** start PostgreSQL 17, initialize the repository's least-privilege roles, apply Alembic migrations, and run the integration tests.
+
+CI verifies the committed Python dependency lock, code style, static typing, the current unit/repository test suite, known dependency advisories, common committed secrets, and PostgreSQL behavior covered by the integration tests. It does **not** build or publish the Docker image, deploy the service, test other operating systems or Python versions, verify production configuration or credentials, or establish security/compliance certification, performance, scale, or product correctness.
+
+## Development and production readiness
+
+Successful local checks mean the development environment and tested foundation components are working. Successful CI means the listed checks passed for that commit. Neither result establishes production readiness. The runtime image is non-root and has a Docker liveness check, but the application has no authentication, tenancy, product workflows, production deployment configuration, operational monitoring, or production incident process. Do not connect it to real trading systems or customer data.
+
+## Engineering decisions and boundaries
+
+See [ADR-0001](docs/adr/0001-engineering-foundation-baseline.md) for the initial foundation decisions.
 
 - Read-only / non-execution posture; never store broker, exchange, or trading credentials.
 - Synthetic data only during development; never commit `.env`, secrets, or customer data.
 - Never place confidential data or credentials into AI prompts.
-- No claims of compliance certifications (e.g., SOC 2, ISO 27001), HFT readiness, or production maturity.
-
-## Current Stage Status
-
-- **Stage 1 (In Progress):** Repository skeleton, governance files, `.gitignore`, `.env.example`, `pyproject.toml`, ADR-0001. Pending `uv` installation to generate `uv.lock` and Git identity configuration for initial commit.
-- **Stages 2–6:** Not started.
+- No claims of compliance certifications, high-frequency-trading readiness, or production maturity.
