@@ -1,0 +1,36 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format-check
+        name: ruff format check
+        entry: uv run --no-sync ruff format --check
+        language: system
+        types: [python]
+        pass_filenames: true
+
+      - id: ruff-lint
+        name: ruff lint
+        entry: uv run --no-sync ruff check
+        language: system
+        types: [python]
+        pass_filenames: true
+
+      - id: mypy
+        name: mypy (strict)
+        entry: uv run --no-sync mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: gitleaks-staged
+        name: gitleaks staged secret scan
+        entry: gitleaks protect --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+
+      - id: forbid-env-files
+        name: block committed .env files
+        entry: >-
+          python3.12 -c "import sys; bad=[p for p in sys.argv[1:] if p.rsplit('/',1)[-1].startswith('.env') and p.rsplit('/',1)[-1] != '.env.example']; sys.exit(f'Refusing to commit env files: {bad}' if bad else 0)"
+        language: system
+        pass_filenames: true
